@@ -1,5 +1,5 @@
 // 파일을 고쳐 다시 올릴 때는 아래 버전 숫자를 하나 올려 주세요 (v1 → v2).
-const CACHE = 'nyangmeong-v1';
+const CACHE = 'nyangmeong-v2';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',

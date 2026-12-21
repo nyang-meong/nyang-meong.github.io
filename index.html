@@ -121,15 +121,20 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
       <div id="recLine"></div>
       <div><button class="mini" id="recBtn">💾 기록 옮기기</button><button class="mini hidden" id="installBtn">📲 앱으로 설치</button></div>
       <div id="installTip" class="hidden">📱 사파리 공유 버튼 › "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있어요</div>
+      <div class="diff">🔊 소리
+        <button data-v="big">크게</button><button data-v="mid">보통</button><button data-v="off">끄기</button>
+      </div>
       <div class="diff">📚 상식 퀴즈 라운드
         <button data-q="1" class="on">켜기</button><button data-q="0">끄기</button>
       </div>
       <button class="big alt" data-mode="2p">🐱🐶 둘이 하기 (한 화면)</button>
+      <div id="shortsMenu" hidden>
       <button class="big shorts" data-mode="shorts">🎬 쇼츠 녹화 모드 (9:16 자동 대결)</button>
       <div class="diff">제 <input id="ep" type="number" value="1" min="1" max="999"> 경기 · 목표
         <select id="tgt"><option value="3" selected>3점</option><option value="5">5점</option></select>
       </div>
       <div class="tip">🎥 화면 녹화를 먼저 켠 뒤 누르세요. 시작하면 버튼이 모두 사라지고, 끝난 뒤 화면을 탭하면 메뉴가 나와요.</div>
+      </div>
       <div class="rules">
         • 상대 머리를 뿅망치로 맞히면 <b>1점</b>, 먼저 <b>5점</b> 내면 승리<br>
         • 공격은 <b>0.3초</b> 들어 올렸다가 내려침 → 보고 막을 수 있어요<br>
@@ -232,10 +237,14 @@ let cap=null,ep=1,introStart=0,playStart=0,endAt=0,winner=0,zoomCur=1;
 function setCap(l1,l2,dur=1900){cap={l1,l2,born:G,dur};sfx.ding()}
 
 /* ---------- sound ---------- */
-let AC=null;
+let AC=null,OUT=null;const VOL_KEY='nyangmeong_vol_v1';
+const VOLS={big:3,mid:1.6,off:0};
+let sndVol=(()=>{try{const v=localStorage.getItem(VOL_KEY);return v in VOLS?v:'big'}catch(e){return 'big'}})();
+function outNode(){if(OUT)return OUT;const a=AC;const g=a.createGain();g.gain.value=VOLS[sndVol];const c=a.createDynamicsCompressor();c.threshold.value=-6;c.knee.value=6;c.ratio.value=8;c.attack.value=.003;c.release.value=.12;g.connect(c).connect(a.destination);OUT=g;return OUT}
+function setVol(v){sndVol=v;try{localStorage.setItem(VOL_KEY,v)}catch(e){}if(OUT)OUT.gain.value=VOLS[v];document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v))}
 function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}try{if(AC&&AC.state==='suspended')AC.resume()}catch(e){}return AC}
-function tone(type,f0,f1,dur,vol=.2,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.03)}
-function noise(dur,vol,freq){const a=AC;if(!a)return;const n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=1.2;const g=a.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start()}
+function tone(type,f0,f1,dur,vol=.2,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(outNode());o.start(t);o.stop(t+dur+.03)}
+function noise(dur,vol,freq){const a=AC;if(!a)return;const n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=1.2;const g=a.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(outNode());s.start()}
 const sfx={
   whoosh(){noise(.2,.35,800)},soft(){noise(.14,.18,1300)},
   guard(){tone('triangle',520,760,.08,.12)},
@@ -660,6 +669,9 @@ function answerOx(v){
 function closeOx(){if(phase!=='quiz')return;$('#oxBox').classList.add('hidden');phase='play';timeScale=1;pauseUntil=G+700;oxCur=null}
 $('#oxO').addEventListener('click',()=>answerOx(true));$('#oxX').addEventListener('click',()=>answerOx(false));$('#oxNext').addEventListener('click',closeOx);
 window.addEventListener('keydown',e=>{if(phase!=='quiz')return;const k=e.key.toLowerCase();if(k==='o')answerOx(true);else if(k==='x')answerOx(false);else if(k==='enter'||k===' ')closeOx()});
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{setVol(b.dataset.v);ac();if(sndVol!=='off')sfx.ding()}));setVol(sndVol);
+/* 쇼츠 녹화 메뉴: 주소 끝에 ?rec 을 붙였을 때만 보임 */
+if(/[?&]rec\b/.test(location.search))document.getElementById('shortsMenu').hidden=false;
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{oxOn=b.dataset.q==='1';document.querySelectorAll('[data-q]').forEach(x=>x.classList.toggle('on',x===b))}));
 $('#recLine').textContent='내 기록: '+recLine();
 /* 기록 옮기기 */
